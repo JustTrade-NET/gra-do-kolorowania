@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Gra do kolorowania</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#dff2ff; --bg2:#fff7e0; --panel:#ffffff; --ink:#26324a; --muted:#64748f;
+    --line:#d7e6f5; --accent:#ff8a3d; --accent-ink:#ffffff; --shadow:0 10px 30px rgba(38,80,140,.16);
+    --cell-line:#e3e9f2; --num:#93a1b8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#16233c; --bg2:#1d2c4a; --panel:#223354; --ink:#f2f6ff; --muted:#a9bcd9;
+      --line:#33497a; --accent:#ff9a4d; --shadow:0 10px 30px rgba(0,0,0,.4);
+      --cell-line:#e3e9f2; --num:#93a1b8;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Baloo 2",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--ink); min-height:100dvh; touch-action:manipulation;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    user-select:none; -webkit-user-select:none;
+  }
+  button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit}
+  button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+
+  /* ---------- Gallery ---------- */
+  #gallery{max-width:980px;margin:0 auto;padding:20px 16px 28px}
+  #gallery h1{font-size:clamp(28px,6vw,42px);margin:4px 0 2px;font-weight:800;letter-spacing:.2px}
+  #gallery .sub{margin:0 0 18px;color:var(--muted);font-size:clamp(15px,3.6vw,18px);font-weight:500}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (min-width:640px){.cards{grid-template-columns:repeat(4,1fr);gap:18px}}
+  @media (min-width:900px){.cards{grid-template-columns:repeat(5,1fr)}}
+  .card{
+    background:var(--panel);border-radius:22px;padding:10px 10px 8px;box-shadow:var(--shadow);
+    display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;
+    transition:transform .15s ease; min-height:44px;
+  }
+  .card:hover{transform:translateY(-3px)}
+  .card:active{transform:scale(.97)}
+  .card canvas{width:100%;aspect-ratio:1;border-radius:14px;display:block}
+  .card .name{font-weight:700;font-size:clamp(14px,3.4vw,17px);line-height:1.1}
+  .card .badge{
+    position:absolute;top:6px;right:6px;background:var(--accent);color:var(--accent-ink);
+    font-size:13px;font-weight:800;border-radius:999px;padding:2px 9px;min-height:24px;
+    display:none;align-items:center;box-shadow:0 3px 8px rgba(0,0,0,.2);
+  }
+  .card .badge.show{display:inline-flex}
+  .card .badge.done{background:#ffb703;color:#5c3d00}
+  .parent-note{margin-top:22px;color:var(--muted);font-size:13.5px;line-height:1.55;font-weight:500}
+  .parent-note b{color:var(--ink)}
+
+  /* ---------- Play ---------- */
+  #play{display:none;flex-direction:column;min-height:100dvh;max-width:760px;margin:0 auto;padding:10px 12px 0}
+  #play.open{display:flex}
+  .topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .back{
+    background:var(--panel);box-shadow:var(--shadow);border-radius:999px;
+    font-size:17px;font-weight:800;padding:10px 16px 10px 12px;min-height:48px;
+    display:inline-flex;align-items:center;gap:4px;
+  }
+  .back:active{transform:scale(.96)}
+  .pic-name{font-size:clamp(20px,5vw,27px);font-weight:800;margin:0}
+  .tools{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  @media (max-width:640px){.tools{margin-left:0;width:100%;justify-content:space-between}}
+  .tool{
+    width:48px;height:48px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow);
+    display:grid;place-items:center;position:relative;
+  }
+  .tool:active{transform:scale(.92)}
+  .tool svg{width:25px;height:25px;stroke:var(--ink);fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+  .tool .fill{fill:var(--ink);stroke:none}
+  .tool.off{opacity:.45}
+
+  .progress-row{display:flex;align-items:center;gap:10px;margin:12px 2px 4px}
+  .progress-track{flex:1;height:16px;border-radius:999px;background:var(--panel);box-shadow:inset 0 2px 5px rgba(38,80,140,.18);overflow:hidden}
+  .progress-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#51cf66,#94d82d,#ffd43b);transition:width .35s ease}
+  .progress-txt{font-weight:800;font-size:17px;min-width:52px;text-align:right}
+  .stars{font-size:19px;letter-spacing:2px;line-height:1}
+  .stars .on{color:#ffb703}
+  .stars .off{color:var(--line)}
+
+  .board-wrap{flex:1;display:grid;place-items:center;padding:10px 0 6px;min-height:0}
+  #board{
+    --ratio:1; --cols:12; --sel:#ff8a3d;
+    width:min(96vw,580px,calc((100dvh - 268px) * var(--ratio)));
+    min-width:min(96vw,300px);
+    aspect-ratio:var(--ratio);
+    display:grid;grid-template-columns:repeat(var(--cols),1fr);
+    background:#ffffff;border-radius:20px;overflow:hidden;
+    box-shadow:var(--shadow),0 0 0 5px var(--panel);
+    touch-action:none; container-type:inline-size;
+  }
+  .cell{
+    position:relative;display:grid;place-items:center;background:#ffffff;
+    box-shadow:inset 0 0 0 1px var(--cell-line);
+    font-weight:700;color:var(--num);padding:0;line-height:1;
+    font-size:clamp(11px,4.4vw,21px);
+    font-size:calc(100cqw / var(--cols) * .44);
+    transition:background-color .18s ease;
+  }
+  .cell.target{background:color-mix(in srgb,var(--sel) 24%,#ffffff);color:#26324a;box-shadow:inset 0 0 0 2.5px var(--sel)}
+  .cell.correct{color:transparent}
+  .cell.wrong{color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+  .cell.flash{animation:flash .45s ease 3}
+  @keyframes flash{50%{filter:brightness(1.35) saturate(1.6)}}
+  .cell.pop{animation:pop .28s ease;z-index:2}
+  @keyframes pop{40%{transform:scale(1.22);border-radius:22%}}
+  @media (prefers-reduced-motion:reduce){
+    .cell.pop,.cell.flash{animation:none}
+    .card,.progress-fill{transition:none}
+  }
+
+  /* ---------- Palette ---------- */
+  .palette-bar{
+    position:sticky;bottom:0;z-index:5;
+    padding:10px 4px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:linear-gradient(180deg,transparent,var(--bg2) 32%);
+  }
+  #palette{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+  .swatch{
+    width:60px;height:60px;border-radius:50%;position:relative;flex:0 0 auto;
+    font-size:24px;font-weight:800;color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.4);
+    box-shadow:0 5px 14px rgba(38,80,140,.3),inset 0 -5px 0 rgba(0,0,0,.14),inset 0 4px 6px rgba(255,255,255,.35);
+    transition:transform .15s ease;
+  }
+  .swatch.dark-text{color:#26324a;text-shadow:none}
+  .swatch.selected{transform:translateY(-8px) scale(1.14);box-shadow:0 12px 20px rgba(38,80,140,.35),0 0 0 4px var(--panel),0 0 0 7px var(--ink)}
+  .swatch .check{
+    position:absolute;top:-4px;right:-4px;width:24px;height:24px;border-radius:50%;
+    background:#ffb703;color:#5c3d00;font-size:15px;font-weight:800;display:none;
+    place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.25);text-shadow:none;
+  }
+  .swatch.done .check{display:grid}
+  .swatch.done{opacity:.62}
+  .swatch.done.selected{opacity:1}
+  @media (max-width:420px){.swatch{width:54px;height:54px;font-size:22px}}
+
+  /* ---------- Celebration ---------- */
+  #celebrate{
+    position:fixed;inset:0;z-index:20;display:none;place-items:center;
+    background:rgba(22,35,60,.45);padding:18px;
+  }
+  #celebrate.open{display:grid}
+  .celebrate-card{
+    background:var(--panel);border-radius:28px;padding:26px 24px 22px;text-align:center;
+    box-shadow:var(--shadow);max-width:400px;width:100%;position:relative;z-index:2;
+    animation:cardIn .4s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes cardIn{from{transform:scale(.6);opacity:0}}
+  .big-star{font-size:74px;line-height:1;color:#ffb703;text-shadow:0 6px 0 #f08c00;animation:spinStar 1.2s ease}
+  @keyframes spinStar{from{transform:rotate(-40deg) scale(.4)}60%{transform:rotate(14deg) scale(1.18)}}
+  .celebrate-card h2{margin:6px 0 2px;font-size:34px;font-weight:800}
+  .celebrate-card p{margin:0 0 18px;color:var(--muted);font-weight:600;font-size:16px}
+  .celebrate-btns{display:flex;flex-direction:column;gap:10px}
+  .big-btn{
+    min-height:56px;border-radius:18px;font-size:19px;font-weight:800;padding:12px 18px;
+    background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 16px rgba(255,138,61,.4);
+  }
+  .big-btn.secondary{background:var(--bg);color:var(--ink);box-shadow:none}
+  .big-btn:active{transform:scale(.97)}
+  .confetti{position:fixed;top:-16px;z-index:21;pointer-events:none;border-radius:3px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110dvh) rotate(720deg);opacity:.85}}
+  @media (prefers-reduced-motion:reduce){.confetti{display:none}.big-star,.celebrate-card{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- ======== GALLERY ======== -->
+<main id="gallery">
+  <h1>Wybierz obrazek</h1>
+  <p class="sub">Wybierz kolor na dole i dotykaj paluszkiem pól z tą samą cyferką. Można też przeciągać palcem po polach!</p>
+  <div class="cards" id="cards"></div>
+  <p class="parent-note">
+    <b>Dla rodzica:</b> gra działa w przeglądarce na telefonie, tablecie i komputerze — bez reklam i bez konta.
+    Numerki są tylko podpowiedzią: dotknięcie pola zawsze je koloruje, nic nie można zepsuć.
+    Narzędzia u góry obrazka: żarówka podpowiada następny kolor, różdżka sama wypełnia wszystkie pola wybranego koloru,
+    strzałka cofa, a strzałka w dół zapisuje gotowy obrazek jako PNG.
+    Cała gra to jeden plik <b>index.html</b> — można go wrzucić na dowolny darmowy hosting statyczny i będzie działać tak samo.
+  </p>
+</main>
+
+<!-- ======== PLAY ======== -->
+<section id="play" aria-label="Kolorowanie">
+  <div class="topbar">
+    <button class="back" id="btnBack" aria-label="Wróć do obrazków">‹ Obrazki</button>
+    <h2 class="pic-name" id="picName"></h2>
+    <div class="tools">
+      <button class="tool" id="btnHint" title="Podpowiedź" aria-label="Podpowiedź — pokaż następny kolor">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+      </button>
+      <button class="tool" id="btnMagic" title="Magiczna różdżka" aria-label="Magiczna różdżka — pokoloruj wszystkie pola tego koloru">
+        <svg viewBox="0 0 24 24"><path d="M5 19L15 9"/><path d="M17 3l.7 1.8L19.5 5.5l-1.8.7L17 8l-.7-1.8L14.5 5.5l1.8-.7z" class="fill"/><path d="M20 11l.5 1.2 1.2.5-1.2.5L20 14.5l-.5-1.3-1.2-.5 1.2-.5z" class="fill"/><path d="M11 3l.5 1.2 1.2.5-1.2.5L11 6.5l-.5-1.3-1.2-.5 1.2-.5z" class="fill"/></svg>
+      </button>
+      <button class="tool" id="btnUndo" title="Cofnij" aria-label="Cofnij ostatnie malowanie">
+        <svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4"/><path d="M4 9h9a6 6 0 0 1 0 12h-3"/></svg>
+      </button>
+      <button class="tool" id="btnRestart" title="Od nowa" aria-label="Zacznij obrazek od nowa">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/></svg>
+      </button>
+      <button class="tool" id="btnSound" title="Dźwięk" aria-label="Włącz lub wyłącz dźwięk">
+        <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" class="fill"/><path class="snd-waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+      </button>
+      <button class="tool" id="btnSave" title="Zapisz obrazek" aria-label="Zapisz obrazek jako PNG">
+        <svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="progress-row">
+    <div class="stars" id="stars" aria-hidden="true"><span class="off">★</span><span class="off">★</span><span class="off">★</span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-txt" id="progressTxt">0%</div>
+  </div>
+
+  <div class="board-wrap"><div id="board" role="grid" aria-label="Plansza do kolorowania"></div></div>
+
+  <div class="palette-bar"><div id="palette" role="group" aria-label="Kolory"></div></div>
+</section>
+
+<!-- ======== CELEBRATION ======== -->
+<div id="celebrate" role="dialog" aria-modal="true" aria-label="Brawo, obrazek gotowy">
+  <div class="celebrate-card">
+    <div class="big-star" aria-hidden="true">★</div>
+    <h2>Brawo!</h2>
+    <p id="celebrateTxt">Obrazek jest gotowy!</p>
+    <div class="celebrate-btns">
+      <button class="big-btn" id="btnNext">Następny obrazek ›</button>
+      <button class="big-btn secondary" id="btnAgain">Jeszcze raz ten sam</button>
+      <button class="big-btn secondary" id="btnAll">Wszystkie obrazki</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Kolorowanie po numerach dla malucha.
+   Każdy obrazek: siatka 12x12, cyfra = numer koloru z palety.
+   Jeden plik, zero zależności — działa na dowolnym hostingu.
+   ============================================================ */
+var PICTURES = [
+ { name:"Słońce", colors:["#7ec8f7","#ffd93b","#ff9f2e","#ff8fab","#333a45","#ffffff","#58c472"], map:[
+   "111111111111","116661113111","111111116661","113122221311",
+   "111222222111","111252252111","111225522111","111422224111",
+   "113122221311","111311113111","777777777777","772777727777"]},
+ { name:"Kotek", colors:["#ffe3ec","#ffa94d","#fff3e0","#333a45","#ff8fab","#e8590c","#4dabf7"], map:[
+   "111111111111","112211112211","125221122521","122222222221",
+   "126222222621","122422224221","122225522221","122233332221",
+   "112233332211","111777777111","111222222111","112222222211"]},
+ { name:"Autko", colors:["#a5d8ff","#ff6b6b","#74c0fc","#343a40","#ced4da","#868e96","#ffe066","#69db7c"], map:[
+   "771111111111","771111111111","111133331111","111333333111",
+   "112333333211","122222222221","127222222721","122222222221",
+   "114442244411","114542245411","666666666666","888888888888"]},
+ { name:"Domek", colors:["#a5d8ff","#ff6b6b","#fff3bf","#9c6644","#74c0fc","#adb5bd","#69db7c","#ffd93b","#e6ccb2"], map:[
+   "881111111111","881111111661","111112211661","111222222111",
+   "112222222211","122222222221","113333333311","113553445311",
+   "113553445311","113553445311","777777997777","777777997777"]},
+ { name:"Rybka", colors:["#74c0fc","#ff922b","#ffd43b","#212529","#e7f5ff","#2f9e44","#ffe8cc","#ff6b6b"], map:[
+   "111111111111","111151111511","115111111111","111122322111",
+   "112222222331","124822222331","128222222331","112822223331",
+   "111222222111","161111111611","161111111611","661777777166"]},
+ { name:"Kwiatek", colors:["#a5d8ff","#ff8fab","#ffd93b","#40c057","#2f9e44","#ffffff","#b08968"], map:[
+   "111111111111","116661111111","111122221111","111222222111",
+   "112223322211","112223322211","111222222111","111122221111",
+   "111114411111","111444444111","555555555555","777777777777"]},
+ { name:"Motyl", colors:["#e5dbff","#b197fc","#ff8fab","#495057","#74c0fc","#69db7c","#ffd93b"], map:[
+   "111111111111","111411114111","111141141111","112224422211",
+   "122334433221","122222442221","111554455111","115554455511",
+   "111554455111","111114411111","666766766766","666666666666"]},
+ { name:"Piesek", colors:["#d3f9d8","#d9a066","#8d5a2b","#fff3e0","#333a45","#ff8fab","#ff6b6b"], map:[
+   "111111111111","113311113311","133322223331","133222222331",
+   "133252252331","112222222211","112244442211","112245542211",
+   "112244442211","111126621111","111777777111","112222222211"]},
+ { name:"Rakieta", colors:["#3b5bdb","#f1f3f5","#ff6b6b","#74c0fc","#ff922b","#ffd43b","#ffe066","#ff8fab"], map:[
+   "171111111171","111113311111","111133331111","111222222111",
+   "111224422111","111224422111","111222222111","113222222311",
+   "133222222331","111155551111","111156651111","118115511811"]},
+ { name:"Truskawka", colors:["#fff3bf","#ff6b6b","#ffe066","#40c057","#2f9e44","#ff8fab","#333a45"], map:[
+   "111111111111","111115511111","111444444111","114444444411",
+   "112222222211","122722227221","122222222221","126232232621",
+   "112322223211","111222222111","111122221111","111112211111"]},
+ { name:"Sowa", colors:["#5c7cfa","#b08968","#ffe8cc","#ffffff","#212529","#ff922b","#795548","#8d5a2b","#ffd93b"], map:[
+   "991111111111","991111111111","112211112211","112222222211",
+   "122442244221","122452254221","122226622221","172333333271",
+   "172333333271","112233332211","118888888811","111888888111"]},
+ { name:"Tęcza", colors:["#a5d8ff","#ff6b6b","#ff922b","#ffd43b","#51cf66","#4dabf7","#b197fc","#ffffff","#69db7c"], map:[
+   "111111111111","111122221111","111233332111","112344432111",
+   "123455554321","123456654321","123456654321","123456654321",
+   "888456654888","888456654888","999999999999","999799799799"]},
+ { name:"Pingwin", colors:["#c5f6fa","#343a40","#ffffff","#ff922b","#ff8fab","#ff6b6b","#e7f5ff"], map:[
+   "111111111111","111122221111","111222222111","111232232111",
+   "111224422111","111666666111","112233332211","122333333221",
+   "122533333521","112233332211","111444444111","777777777777"]},
+ { name:"Żółw", colors:["#99e9f2","#51cf66","#2f9e44","#94d82d","#212529","#ffe8cc","#ffffff"], map:[
+   "111111111111","117111111711","111122221111","112233332211",
+   "122333333221","122322223244","122222222254","112222222211",
+   "114411114411","114411114411","666666666666","666666666666"]}
+];
+
+/* ---------- state (in memory only, per picture) ---------- */
+var states = PICTURES.map(function(p){
+  var total = p.map.join("").length;
+  return { filled:new Array(total).fill(0), history:[], done:false };
+});
+var current = -1;          // picture index
+var selected = 1;          // selected color number (1-based)
+var soundOn = true;
+var celebrated = false;
+
+var $ = function(id){ return document.getElementById(id); };
+var galleryEl=$("gallery"), playEl=$("play"), boardEl=$("board"), paletteEl=$("palette");
+
+function targetAt(pic, idx){
+  var cols = pic.map[0].length;
+  return parseInt(pic.map[Math.floor(idx/cols)][idx%cols], 10);
+}
+function progressOf(i){
+  var pic=PICTURES[i], st=states[i], ok=0, total=st.filled.length;
+  for(var k=0;k<total;k++) if(st.filled[k]===targetAt(pic,k)) ok++;
+  return { ok:ok, total:total, pct:Math.round(ok/total*100) };
+}
+function colorDone(i, colorNum){
+  var pic=PICTURES[i], st=states[i];
+  for(var k=0;k<st.filled.length;k++)
+    if(targetAt(pic,k)===colorNum && st.filled[k]!==colorNum) return false;
+  return true;
+}
+function isDark(hex){
+  var r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return (0.299*r+0.587*g+0.114*b) < 150;
+}
+
+/* ---------- sound: soft plings, no fail buzz ---------- */
+var audioCtx=null;
+function tone(freq, delay, dur, vol){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (delay||0);
+    var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type="sine"; osc.frequency.value=freq;
+    gain.gain.setValueAtTime(0.0001,t);
+    gain.gain.exponentialRampToValueAtTime(vol||0.16,t+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.35));
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+(dur||0.35)+0.05);
+  }catch(e){}
+}
+var SCALE=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51];
+function pling(pct){ tone(SCALE[Math.min(SCALE.length-1, Math.floor(pct/100*SCALE.length))],0,0.4,0.15); }
+function softBoop(){ tone(196,0,0.25,0.07); }
+function fanfare(){ [523.25,659.25,783.99,1046.5,783.99,1046.5].forEach(function(f,i){ tone(f,i*0.16,0.5,0.17); }); }
+
+/* ---------- gallery ---------- */
+function drawThumb(canvas, pic){
+  var rows=pic.map.length, cols=pic.map[0].length, s=24;
+  canvas.width=cols*s; canvas.height=rows*s;
+  var ctx=canvas.getContext("2d");
+  for(var y=0;y<rows;y++) for(var x=0;x<cols;x++){
+    ctx.fillStyle=pic.colors[parseInt(pic.map[y][x],10)-1];
+    ctx.fillRect(x*s,y*s,s,s);
+  }
+}
+function renderGallery(){
+  var wrap=$("cards"); wrap.innerHTML="";
+  PICTURES.forEach(function(pic,i){
+    var btn=document.createElement("button");
+    btn.className="card";
+    btn.setAttribute("aria-label","Koloruj: "+pic.name);
+    var canvas=document.createElement("canvas");
+    drawThumb(canvas,pic);
+    var name=document.createElement("span"); name.className="name"; name.textContent=pic.name;
+    var badge=document.createElement("span"); badge.className="badge";
+    var pr=progressOf(i);
+    if(pr.pct===100){ badge.textContent="★ Gotowe"; badge.classList.add("show","done"); }
+    else if(pr.pct>0){ badge.textContent=pr.pct+"%"; badge.classList.add("show"); }
+    btn.appendChild(canvas); btn.appendChild(name); btn.appendChild(badge);
+    btn.addEventListener("click",function(){ openPicture(i); });
+    wrap.appendChild(btn);
+  });
+}
+
+/* ---------- play view ---------- */
+function openPicture(i){
+  current=i; celebrated = progressOf(i).pct===100;
+  var pic=PICTURES[i];
+  $("picName").textContent=pic.name;
+  galleryEl.style.display="none";
+  playEl.classList.add("open");
+  window.scrollTo(0,0);
+  buildBoard(); buildPalette();
+  // start on the first unfinished color
+  selected = firstUnfinished() || 1;
+  refreshAll();
+}
+function closePicture(){
+  playEl.classList.remove("open");
+  galleryEl.style.display="";
+  $("celebrate").classList.remove("open");
+  renderGallery();
+  window.scrollTo(0,0);
+}
+function firstUnfinished(){
+  var pic=PICTURES[current];
+  for(var c=1;c<=pic.colors.length;c++) if(!colorDone(current,c)) return c;
+  return 0;
+}
+function buildBoard(){
+  var pic=PICTURES[current], rows=pic.map.length, cols=pic.map[0].length;
+  boardEl.style.setProperty("--cols",cols);
+  boardEl.style.setProperty("--ratio",(cols/rows).toString());
+  boardEl.innerHTML="";
+  for(var idx=0;idx<rows*cols;idx++){
+    var cell=document.createElement("button");
+    cell.className="cell"; cell.dataset.idx=idx;
+    cell.textContent=targetAt(pic,idx);
+    cell.setAttribute("aria-label","Pole z numerem "+targetAt(pic,idx));
+    boardEl.appendChild(cell);
+  }
+}
+function buildPalette(){
+  var pic=PICTURES[current];
+  paletteEl.innerHTML="";
+  pic.colors.forEach(function(hex,i){
+    var num=i+1;
+    var b=document.createElement("button");
+    b.className="swatch"+(isDark(hex)?"":" dark-text");
+    b.style.background=hex;
+    b.dataset.num=num;
+    b.setAttribute("aria-label","Kolor numer "+num);
+    b.innerHTML=num+'<span class="check" aria-hidden="true">★</span>';
+    b.addEventListener("click",function(){
+      selected=num; tone(SCALE[(num-1)%SCALE.length],0,0.3,0.1); refreshAll();
+    });
+    paletteEl.appendChild(b);
+  });
+}
+function refreshAll(){
+  var pic=PICTURES[current], st=states[current];
+  boardEl.style.setProperty("--sel",pic.colors[selected-1]);
+  var cells=boardEl.children;
+  for(var idx=0;idx<cells.length;idx++){
+    var cell=cells[idx], target=targetAt(pic,idx), filled=st.filled[idx];
+    cell.classList.toggle("target", target===selected && filled!==target);
+    cell.classList.toggle("correct", filled===target);
+    cell.classList.toggle("wrong", filled!==0 && filled!==target);
+    cell.style.background = filled ? pic.colors[filled-1] : "";
+  }
+  var swatches=paletteEl.children;
+  for(var s=0;s<swatches.length;s++){
+    var num=parseInt(swatches[s].dataset.num,10);
+    swatches[s].classList.toggle("selected", num===selected);
+    swatches[s].classList.toggle("done", colorDone(current,num));
+  }
+  var pr=progressOf(current);
+  $("progressFill").style.width=pr.pct+"%";
+  $("progressTxt").textContent=pr.pct+"%";
+  var starEls=$("stars").children;
+  starEls[0].className = pr.pct>=33 ? "on":"off";
+  starEls[1].className = pr.pct>=66 ? "on":"off";
+  starEls[2].className = pr.pct>=100 ? "on":"off";
+  $("btnUndo").classList.toggle("off", st.history.length===0);
+}
+
+/* ---------- painting (tap + drag with finger) ---------- */
+function paintCell(idx, record){
+  var pic=PICTURES[current], st=states[current];
+  if(st.filled[idx]===selected) return false;
+  if(record) st.history.push([{idx:idx, prev:st.filled[idx]}]);
+  st.filled[idx]=selected;
+  var cell=boardEl.children[idx];
+  cell.classList.remove("pop"); void cell.offsetWidth; cell.classList.add("pop");
+  var correct = targetAt(pic,idx)===selected;
+  if(correct) pling(progressOf(current).pct); else softBoop();
+  refreshAll();
+  afterPaint();
+  return true;
+}
+function afterPaint(){
+  var pr=progressOf(current);
+  if(pr.pct===100){
+    if(!celebrated){ celebrated=true; states[current].done=true; setTimeout(celebrate,350); }
+    return;
+  }
+  celebrated=false;
+  // color finished -> hop to the next unfinished one, so the child just keeps tapping
+  if(colorDone(current,selected)){
+    var next=firstUnfinished();
+    if(next && next!==selected){ selected=next; tone(1046.5,0.08,0.35,0.12); refreshAll(); }
+  }
+}
+var painting=false, lastIdx=-1;
+function cellIndexFromEvent(e){
+  var rect=boardEl.getBoundingClientRect();
+  var pic=PICTURES[current], cols=pic.map[0].length, rows=pic.map.length;
+  var x=Math.floor((e.clientX-rect.left)/rect.width*cols);
+  var y=Math.floor((e.clientY-rect.top)/rect.height*rows);
+  if(x<0||y<0||x>=cols||y>=rows) return -1;
+  return y*cols+x;
+}
+boardEl.addEventListener("pointerdown",function(e){
+  e.preventDefault();
+  painting=true; lastIdx=cellIndexFromEvent(e);
+  if(lastIdx>=0) paintCell(lastIdx,true);
+});
+boardEl.addEventListener("pointermove",function(e){
+  if(!painting) return;
+  var idx=cellIndexFromEvent(e);
+  if(idx>=0 && idx!==lastIdx){ lastIdx=idx; paintCell(idx,true); }
+});
+["pointerup","pointercancel","pointerleave"].forEach(function(ev){
+  boardEl.addEventListener(ev,function(){ painting=false; lastIdx=-1; });
+});
+boardEl.addEventListener("contextmenu",function(e){ e.preventDefault(); });
+
+/* ---------- tools ---------- */
+$("btnBack").addEventListener("click",closePicture);
+$("btnHint").addEventListener("click",function(){
+  var next=firstUnfinished();
+  if(!next) return;
+  selected=next; refreshAll();
+  var pic=PICTURES[current], cells=boardEl.children;
+  for(var idx=0;idx<cells.length;idx++){
+    if(targetAt(pic,idx)===selected && states[current].filled[idx]!==selected){
+      cells[idx].classList.remove("flash"); void cells[idx].offsetWidth; cells[idx].classList.add("flash");
+    }
+  }
+  tone(880,0,0.35,0.12);
+});
+$("btnMagic").addEventListener("click",function(){
+  var pic=PICTURES[current], st=states[current], batch=[], delay=0;
+  for(var idx=0;idx<st.filled.length;idx++){
+    if(targetAt(pic,idx)===selected && st.filled[idx]!==selected){
+      batch.push({idx:idx, prev:st.filled[idx]});
+      (function(i,d){
+        setTimeout(function(){
+          st.filled[i]=selected;
+          var cell=boardEl.children[i];
+          cell.classList.remove("pop"); void cell.offsetWidth; cell.classList.add("pop");
+          refreshAll();
+        },d);
+      })(idx,delay);
+      delay+=28;
+    }
+  }
+  if(batch.length){
+    st.history.push(batch);
+    tone(659.25,0,0.4,0.12); tone(880,0.12,0.4,0.12); tone(1174.66,0.24,0.5,0.12);
+    setTimeout(afterPaint,delay+60);
+  }
+});
+$("btnUndo").addEventListener("click",function(){
+  var st=states[current], batch=st.history.pop();
+  if(!batch) return;
+  batch.forEach(function(step){ st.filled[step.idx]=step.prev; });
+  celebrated = progressOf(current).pct===100;
+  refreshAll();
+});
+$("btnRestart").addEventListener("click",function(){
+  var st=states[current];
+  st.filled.fill(0); st.history=[]; st.done=false; celebrated=false;
+  selected=firstUnfinished()||1;
+  refreshAll();
+});
+$("btnSound").addEventListener("click",function(){
+  soundOn=!soundOn;
+  this.classList.toggle("off",!soundOn);
+  this.querySelector(".snd-waves").style.display = soundOn ? "" : "none";
+  if(soundOn) tone(880,0,0.3,0.12);
+});
+$("btnSave").addEventListener("click",function(){
+  var pic=PICTURES[current], st=states[current];
+  var rows=pic.map.length, cols=pic.map[0].length, s=100;
+  var canvas=document.createElement("canvas");
+  canvas.width=cols*s; canvas.height=rows*s;
+  var ctx=canvas.getContext("2d");
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(var idx=0;idx<st.filled.length;idx++){
+    var x=(idx%cols)*s, y=Math.floor(idx/cols)*s, filled=st.filled[idx];
+    if(filled){ ctx.fillStyle=pic.colors[filled-1]; ctx.fillRect(x,y,s,s); }
+    ctx.strokeStyle="#e3e9f2"; ctx.lineWidth=2; ctx.strokeRect(x+1,y+1,s-2,s-2);
+    if(filled!==targetAt(pic,idx)){
+      ctx.fillStyle=filled?"#ffffff":"#93a1b8";
+      ctx.font="700 44px 'Baloo 2',sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(String(targetAt(pic,idx)),x+s/2,y+s/2+2);
+    }
+  }
+  var a=document.createElement("a");
+  a.download=pic.name.toLowerCase()+".png";
+  a.href=canvas.toDataURL("image/png");
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+/* ---------- celebration ---------- */
+function celebrate(){
+  fanfare();
+  $("celebrateTxt").textContent="„"+PICTURES[current].name+"” jest gotowy. Świetna robota!";
+  $("celebrate").classList.add("open");
+  var colors=["#ff6b6b","#ffd43b","#51cf66","#4dabf7","#b197fc","#ff8fab","#ff922b"];
+  for(var i=0;i<70;i++){
+    var piece=document.createElement("div");
+    piece.className="confetti";
+    var size=7+Math.random()*8;
+    piece.style.width=size+"px"; piece.style.height=(size*0.5)+"px";
+    piece.style.left=(Math.random()*100)+"vw";
+    piece.style.background=colors[i%colors.length];
+    piece.style.animationDuration=(2.2+Math.random()*1.8)+"s";
+    piece.style.animationDelay=(Math.random()*0.7)+"s";
+    document.body.appendChild(piece);
+    (function(el){ setTimeout(function(){ el.remove(); },5200); })(piece);
+  }
+}
+$("btnNext").addEventListener("click",function(){
+  $("celebrate").classList.remove("open");
+  // next unfinished picture, wrapping around
+  for(var step=1;step<=PICTURES.length;step++){
+    var i=(current+step)%PICTURES.length;
+    if(progressOf(i).pct<100){ openPicture(i); return; }
+  }
+  openPicture((current+1)%PICTURES.length);
+});
+$("btnAgain").addEventListener("click",function(){
+  $("celebrate").classList.remove("open");
+  $("btnRestart").click();
+});
+$("btnAll").addEventListener("click",closePicture);
+
+renderGallery();
+</script>
+</body>
+</html>
